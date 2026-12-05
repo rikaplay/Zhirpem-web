@@ -1,35 +1,31 @@
 import type { Config } from "tailwindcss";
 
 const config: Config = {
-  content: [
-    "./src/pages/**/*.{js,ts,jsx,tsx,mdx}",
-    "./src/components/**/*.{js,ts,jsx,tsx,mdx}",
-    "./src/app/**/*.{js,ts,jsx,tsx,mdx}",
-  ],
+  content: ["./src/**/*.{ts,tsx}"],
+  darkMode: ["class", '[data-theme="dark"]'],
   theme: {
     extend: {
       colors: {
-        primary: {
-          DEFAULT: "#006B44",
-          dark: "#8DE3B5",
-        },
-        background: {
-          light: "#F7FBF8",
-          dark: "#121413",
-        },
-        surface: {
-          light: "#EEF2EE",
-          dark: "#1A1D1C",
-        }
+        primary: "rgb(var(--primary) / <alpha-value>)",
+        bg: "rgb(var(--background) / <alpha-value>)",
+        surface: "rgb(var(--surface) / <alpha-value>)",
+        fg: "rgb(var(--on-surface) / <alpha-value>)",
+        danger: "rgb(var(--error) / <alpha-value>)",
+        onprimary: "rgb(var(--on-primary) / <alpha-value>)",
       },
-      borderRadius: {
-        '3xl': '24px',
-        '4xl': '32px',
-        '5xl': '40px',
-      }
+      borderRadius: { xl2: "20px", xl3: "28px" },
+      keyframes: {
+        "fade-in": { from: { opacity: "0" }, to: { opacity: "1" } },
+        "slide-up": { from: { transform: "translateY(24px)", opacity: "0" }, to: { transform: "none", opacity: "1" } },
+        "pop": { "0%": { transform: "scale(.8)", opacity: "0" }, "70%": { transform: "scale(1.05)" }, "100%": { transform: "scale(1)", opacity: "1" } },
+      },
+      animation: {
+        "fade-in": "fade-in .25s ease-out both",
+        "slide-up": "slide-up .35s cubic-bezier(.2,.8,.2,1) both",
+        pop: "pop .3s cubic-bezier(.2,.8,.2,1) both",
+      },
     },
   },
   plugins: [],
-  darkMode: 'class',
 };
 export default config;

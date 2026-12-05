@@ -2,82 +2,104 @@
 @tailwind components;
 @tailwind utilities;
 
-:root {
-  --background: #F7FBF8;
-  --foreground: #1A1D1C;
-  --primary: #006B44;
+/* Цвета 1:1 из ui/theme/Theme.kt (Android) */
+:root, [data-theme="dark"] {
+  --primary: 141 227 181;      /* #8DE3B5 */
+  --background: 18 20 19;      /* #121413 */
+  --surface: 26 29 28;         /* #1A1D1C */
+  --on-surface: 226 227 225;   /* #E2E3E1 */
+  --error: 255 180 171;        /* #FFB4AB */
+  --on-primary: 18 20 19;
+  --glass: 255 255 255;
+  --glass-a: .08;
+}
+[data-theme="light"] {
+  --primary: 0 107 68;         /* #006B44 */
+  --background: 247 251 248;   /* #F7FBF8 */
+  --surface: 238 242 238;      /* #EEF2EE */
+  --on-surface: 26 29 28;      /* #1A1D1C */
+  --error: 186 26 26;          /* #BA1A1A */
+  --on-primary: 255 255 255;
+  --glass: 0 0 0;
+  --glass-a: .05;
 }
 
-.dark {
-  --background: #121413;
-  --foreground: #E2E3E1;
-  --primary: #8DE3B5;
-}
-
+html, body { height: 100%; }
 body {
-  color: var(--foreground);
-  background: var(--background);
-  font-family: 'Inter', sans-serif;
-  overflow-x: hidden;
+  background: rgb(var(--background));
+  color: rgb(var(--on-surface));
+  font-family: Roboto, system-ui, -apple-system, "Segoe UI", sans-serif;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
 }
 
-@layer components {
-  .glass {
-    @apply backdrop-blur-2xl bg-white/70 dark:bg-zinc-900/60 border border-white/20 dark:border-white/10;
-  }
-
-  /* Отключение стекла через класс, который вешаем на html в настройках */
-  .no-glass .glass {
-    @apply backdrop-blur-none bg-white dark:bg-zinc-900;
-  }
-
-  .btn-bounce {
-    @apply transition-transform active:scale-95 duration-100;
-  }
+/* «Стекло» (оставлено как простой блюр, без преломления) */
+.glass {
+  background: rgb(var(--glass) / var(--glass-a));
+  border: 1px solid rgb(var(--glass) / .12);
+  backdrop-filter: blur(20px) saturate(1.4);
+  -webkit-backdrop-filter: blur(20px) saturate(1.4);
 }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { scrollbar-width: none; }
+/* bounceClick из Animations.kt: нажатие уменьшает элемент до 92%, отпускание возвращает пружиной */
+button, a, [role="button"] { transition: scale .18s cubic-bezier(.34, 1.56, .64, 1); }
+button:not(:disabled):active, a:active, [role="button"]:active { scale: .94; }
+.tap:active { scale: .92; }
+.no-bounce:active { scale: 1 !important; }
+/* Режим низкой нагрузки (LocalAnimationsEnabled = false): анимации отключены, кроме индикаторов загрузки */
+html.low-perf *:not(.animate-spin):not(.keep-anim), html.low-perf *::before, html.low-perf *::after { animation: none !important; transition-duration: 0s !important; }
+html.low-perf button:active, html.low-perf a:active { scale: 1 !important; }
+@media (prefers-reduced-motion: reduce) { * { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
 
-::-webkit-scrollbar {
-  width: 0px;
+:root, [data-theme="dark"] { --error-container: #93000A; }
+[data-theme="light"] { --error-container: #FFDAD6; }
+
+@keyframes main-enter { from { opacity: 0; transform: scale(.98); } to { opacity: 1; transform: none; } }
+.main-enter { animation: main-enter .35s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes slide-in-right { from { transform: translateX(32px); opacity: 0; } to { transform: none; opacity: 1; } }
+.animate-slide-in-right { animation: slide-in-right .3s cubic-bezier(.2,.8,.2,1) both; }
+
+/* Shimmer (shimmerBrush) */
+.shimmer { background: linear-gradient(100deg, rgb(var(--on-surface) / .06) 30%, rgb(var(--on-surface) / .14) 50%, rgb(var(--on-surface) / .06) 70%); background-size: 300% 100%; animation: shimmer 1.2s linear infinite; }
+@keyframes shimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }
+
+/* Бегущая RGB-обводка наградённого поста (rgbBorder: 3 с, свечение) */
+@property --rgb-a { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+.rgb-border { position: relative; }
+.rgb-border::before, .rgb-border::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  background: conic-gradient(from var(--rgb-a), #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00);
+  animation: rgb-spin 3s linear infinite;
+  padding: 2.5px; -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
 }
+.rgb-border::after { padding: 6px; opacity: .35; filter: blur(4px); }
+@keyframes rgb-spin { to { --rgb-a: 360deg; } }
 
-/* ---------- Shorts ---------- */
-@keyframes heartPop {
-  0% { transform: translate(-50%, -50%) scale(0.4); opacity: 1; }
-  30% { transform: translate(-50%, -60%) scale(1.2); }
-  100% { transform: translate(-50%, -130%) scale(1); opacity: 0; }
-}
-.heart-burst { animation: heartPop 0.65s ease-out forwards; }
+/* AnimatedPostWrapper: alpha 600мс EaseOutExpo, scale .9→1 и сдвиг 40→0 на пружине */
+@keyframes post-in { from { opacity: 0; transform: translateY(40px) scale(.9); } 60% { transform: translateY(-3px) scale(1.01); } to { opacity: 1; transform: none; } }
+.post-in { animation: post-in .6s cubic-bezier(.16,1,.3,1) both; }
 
-@keyframes marqueeMove { from { transform: translateX(0); } to { transform: translateX(-50%); } }
-.marquee { display: inline-block; white-space: nowrap; animation: marqueeMove 9s linear infinite; }
+/* JumpingUpdateIcon: прыжок −6/−3 каждые 2 с */
+@keyframes jump { 0%,30%{transform:translateY(0)} 15%{transform:translateY(-6px)} 40%{transform:translateY(-3px)} 50%,100%{transform:translateY(0)} }
+.jumping { animation: jump 2s infinite; }
+@keyframes sheet-in { from { transform: translateY(100%); } to { transform: none; } }
+@keyframes sheet-out { from { transform: none; } to { transform: translateY(100%); } }
 
-@keyframes spinSlow { to { transform: rotate(360deg); } }
-.spin-slow { animation: spinSlow 5s linear infinite; }
+/* Блик на карточке профиля в покое (sway 4.2 с) */
+@keyframes card-sway { from { background: radial-gradient(circle at 18% 28%, rgb(255 255 255 / .16), transparent 62%); } to { background: radial-gradient(circle at 82% 28%, rgb(255 255 255 / .16), transparent 62%); } }
+.card-sway { animation: card-sway 4.2s ease-in-out infinite alternate; }
+@keyframes msg-in { from { opacity: 0; transform: translateY(12px) scale(.97); } to { opacity: 1; transform: none; } }
+.msg-in { animation: msg-in .25s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes rec-dot { 0%,100% { opacity: 1; } 50% { opacity: .25; } }
+@keyframes ring-pulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.08); } }
+@keyframes spin { to { transform: rotate(360deg); } }
 
-.snap-feed { scroll-snap-type: y mandatory; overscroll-behavior: contain; }
-.snap-page { scroll-snap-align: start; scroll-snap-stop: always; }
-
-/* Простое стекло (размытие). Преломление из приложения в вебе не используется. */
-.glass-bar {
-  background: rgba(255, 255, 255, 0.55);
-  backdrop-filter: blur(22px) saturate(1.5);
-  -webkit-backdrop-filter: blur(22px) saturate(1.5);
-  border: 1px solid rgba(255, 255, 255, 0.35);
-}
-.dark .glass-bar {
-  background: rgba(24, 26, 25, 0.5);
-  border-color: rgba(255, 255, 255, 0.1);
-}
-.no-glass .glass-bar {
-  background: #ffffff;
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
-}
-.dark.no-glass .glass-bar, .no-glass.dark .glass-bar { background: #1a1d1c; }
-
-/* Лёгкое покачивание карты профиля, пока её не трогают */
-@keyframes cardSway {
-  0%, 100% { transform: rotateX(1deg) rotateY(-3deg); }
-  50% { transform: rotateX(-1deg) rotateY(3deg); }
-}
-.card-sway { animation: cardSway 4.2s ease-in-out infinite; }
+/* Рамки аватарок */
+@keyframes frame-spin { to { transform: rotate(360deg); } }
+@property --fw { syntax: "<percentage>"; inherits: true; initial-value: 9%; }
+@keyframes frame-breathe { from { --fw: 9%; } to { --fw: 12.6%; } }
+.frame-breathe { animation: frame-spin 3.5s linear infinite, frame-breathe 1.3s ease-in-out infinite alternate !important; }
+@keyframes frame-pulse-op { from { opacity: .45; } to { opacity: 1; } }
+@keyframes frame-twinkle { from { opacity: .55; } to { opacity: 1; } }
+@keyframes heart-burst { 0% { transform: scale(.3); opacity: 0; } 25% { transform: scale(1.25); opacity: 1; } 100% { transform: scale(1.6) translateY(-40px); opacity: 0; } }
