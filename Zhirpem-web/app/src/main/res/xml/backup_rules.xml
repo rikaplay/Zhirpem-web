@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   Правила Auto Backup для Android 11 и ниже.
+   Не восстанавливаем после переустановки то, что может «принести» поломку:
+   счётчик аварийных запусков и локальные базы (кэш Firestore, ExoPlayer и т.п.).
+   Настройки и сессия (SharedPreferences) по-прежнему переносятся.
+-->
+<full-backup-content>
+    <exclude domain="sharedpref" path="startup_guard.xml" />
+    <exclude domain="database" path="." />
+</full-backup-content>
