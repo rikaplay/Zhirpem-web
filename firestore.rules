@@ -1,0 +1,58 @@
+rules_version = '2';
+// Правила Жирпем. В приложении нет Firebase Auth (вход по нику/паролю), поэтому личность запроса
+// правила проверить не могут: здесь только защита от «кривых» данных (накрутка репутации за одну запись,
+// сброс награды, самоподписка, подделка жалоб). Всё остальное открыто, как и раньше.
+// Деплой: Firebase Console → Firestore → Rules → вставить → Publish
+// или `firebase deploy --only firestore:rules`.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Какие поля изменила запись
+    function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
+
+    // Репутация: диапазон ±10000 и не более ±1000 очков за одну запись (макс. штраф за нарушение = 1000, награда = 500)
+    function repOk() {
+      let old = resource.data.get('reputationPoints', resource.data.get('reputation', 0) * 1000);
+      let nw = request.resource.data.get('reputationPoints', old);
+      return !changed().hasAny(['reputationPoints']) ||
+        (nw is number && nw >= -10000 && nw <= 10000 && math.abs(nw - old) <= 1000);
+    }
+
+    // Награда админа: ставится один раз и не снимается; при создании поста её быть не может
+    function awardOk() {
+      return !changed().hasAny(['awarded']) || (request.resource.data.awarded == true && resource.data.get('awarded', false) != true);
+    }
+
+    // Жалобы: создаются только в статусе PENDING; меняться могут лишь поля решения
+    function reportCreateOk() {
+      let d = request.resource.data;
+      return d.status == 'PENDING' && d.userId is string && d.userId.size() > 0 && d.userId.size() < 64;
+    }
+    function reportUpdateOk() {
+      return changed().hasOnly(['status', 'banDays', 'bannedUntil']);
+    }
+
+    // Верхний уровень: одно правило на все коллекции, исключения разобраны по имени.
+    // Коллекции, которых здесь нет (в том числе используемые только Android), работают как раньше.
+    match /{col}/{id} {
+      allow read: if true;
+
+      allow create: if
+        (col != 'moderation_reports' || reportCreateOk()) &&
+        (col != 'zhirpem_posts' || !request.resource.data.get('awarded', false)) &&
+        (col != 'follows' || request.resource.data.follower != request.resource.data.following);
+
+      allow update: if
+        (col != 'users' || repOk()) &&
+        (col != 'zhirpem_posts' || awardOk()) &&
+        (col != 'moderation_reports' || reportUpdateOk());
+
+      allow delete: if true;
+    }
+
+    // Подколлекции (messages, violations, candidates…) — без ограничений
+    match /{col}/{id}/{sub=**} {
+      allow read, write: if true;
+    }
+  }
+}
